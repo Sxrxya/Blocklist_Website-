@@ -1,0 +1,94 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --abyss: #003135;
+  --deep-teal: #024950;
+  --lagoon: #0FA4AF;
+  --mist: #AFDDE5;
+  --frost: #F2FAFB;
+  --white: #FFFFFF;
+
+  --status-restricted: #9F2F4A;
+  --status-watch: #5B4B8A;
+  --status-clear: #1F6F54;
+  --status-draft: #54666B;
+
+  --surface-page: #F2FAFB;
+  --surface-card: #FFFFFF;
+  --surface-subtle: #E6F5F7;
+  --text-primary: #003135;
+  --text-secondary: #2B5B60;
+  --border-mist: rgba(175, 221, 229, 0.85);
+}
+
+.dark {
+  --surface-page: #001F22;
+  --surface-card: #02393F;
+  --surface-subtle: #024950;
+  --text-primary: #AFDDE5;
+  --text-secondary: #8CC8D2;
+  --border-mist: rgba(175, 221, 229, 0.25);
+}
+
+html,
+body {
+  background-color: var(--surface-page);
+  color: var(--text-primary);
+  font-feature-settings: "tnum" 1, "cv05" 1;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.card-mist {
+  background-color: var(--surface-card);
+  border: 1px solid var(--border-mist);
+  border-radius: 16px;
+  box-shadow: 0 4px 20px -4px rgba(0, 49, 53, 0.07), 0 1px 3px rgba(0, 49, 53, 0.04);
+}
+
+.dark .card-mist {
+  box-shadow: 0 10px 28px -6px rgba(0, 14, 16, 0.5);
+}
+
+.frosted-hero {
+  background: rgba(0, 49, 53, 0.56);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(175, 221, 229, 0.32);
+}
+
+@keyframes waterRipple {
+  0%, 100% {
+    transform: translateX(0px) scaleY(1);
+    opacity: 0.4;
+  }
+  50% {
+    transform: translateX(10px) scaleY(1.06);
+    opacity: 0.72;
+  }
+}
+
+.animate-ripple {
+  animation: waterRipple 7.5s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-ripple {
+    animation: none !important;
+  }
+  *, *::before, *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
+
+.reduced-motion *,
+.reduced-motion *::before,
+.reduced-motion *::after {
+  transition-duration: 0.01ms !important;
+  animation-duration: 0.01ms !important;
+}
