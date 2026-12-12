@@ -14,7 +14,7 @@ const config: Config = {
         "deep-teal": "#024950",
         lagoon: "#0FA4AF",
         mist: "#AFDDE5",
-        frost: "#F2FAFB",
+        frost: "#f2f8fbff",
         status: {
           restricted: "#9F2F4A",
           watch: "#5B4B8A",
