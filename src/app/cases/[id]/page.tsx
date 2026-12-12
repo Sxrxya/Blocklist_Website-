@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { StatusBadge } from "@/components/ui/StatusBadge";
+import { ClientProtectedShell } from "@/components/ClientProtectedShell";
 
 const STEPS = ["DRAFT", "UNDER_REVIEW", "AWAITING_RESPONSE", "ACTIVE"];
 
@@ -90,17 +91,18 @@ export default function CaseDetailPage() {
   }
 
   if (error && !data) {
-    return <div className="p-6 card-mist text-xs text-[#9F2F4A]">{error}</div>;
+    return <ClientProtectedShell><div className="p-6 card-mist text-xs text-[#9F2F4A]">{error}</div></ClientProtectedShell>;
   }
   if (!data) {
-    return <div className="p-6 card-mist text-xs opacity-70">Loading case...</div>;
+    return <ClientProtectedShell><div className="p-6 card-mist text-xs opacity-70">Loading case...</div></ClientProtectedShell>;
   }
 
   const c = data.case;
   const subjectName = c.person?.fullName ?? c.college?.name ?? c.company?.legalName ?? "Subject";
 
   return (
-    <div className="min-h-screen bg-[var(--surface-page)] p-4 sm:p-6 max-w-6xl mx-auto space-y-5">
+    <ClientProtectedShell>
+    <div className="space-y-5">
       <div className="rounded-2xl bg-gradient-to-r from-[#003135] to-[#024950] text-white p-6 border border-[#AFDDE5]/30 space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
@@ -339,5 +341,6 @@ export default function CaseDetailPage() {
         </div>
       </div>
     </div>
+    </ClientProtectedShell>
   );
 }

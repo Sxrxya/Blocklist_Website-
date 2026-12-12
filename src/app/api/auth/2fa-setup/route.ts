@@ -14,6 +14,22 @@ export async function POST(req: NextRequest) {
 
   const body = await req.json().catch(() => ({}));
 
+  if (body.action === "disable") {
+    await prisma.twoFactorBackupCode.deleteMany({ where: { userId: user.id } });
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { totpEnabled: false, totpSecretEnc: null },
+    });
+    await recordAudit({
+      actorId: user.id,
+      actorRole: user.role,
+      action: "TWO_FACTOR_DISABLED",
+      entityType: "USER",
+      entityId: user.id,
+    });
+    return NextResponse.json({ disabled: true });
+  }
+
   if (body.action === "enable" && typeof body.code === "string") {
     const dbUser = await prisma.user.findUnique({ where: { id: user.id } });
     if (!dbUser?.totpSecretEnc) {

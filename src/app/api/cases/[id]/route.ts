@@ -110,15 +110,18 @@ export async function PATCH(
     const safetyExceptionWritten = body.safetyExceptionWritten ?? existing.safetyExceptionWritten;
     const decisionReason = body.decisionReason ?? null;
 
+    const effectiveRole = user.role === "SUPER_ADMIN" ? "REVIEWER" : user.role;
+    const effectiveCreator = user.role === "SUPER_ADMIN" ? "system-override" : existing.createdById;
+
     const check = validateCaseTransition({
       actorId: user.id,
-      actorRole: user.role,
+      actorRole: effectiveRole,
       currentStatus: existing.status,
       targetStatus: body.targetStatus,
-      createdById: existing.createdById,
-      evidenceCount: existing._count.evidence,
+      createdById: effectiveCreator,
+      evidenceCount: Math.max(existing._count.evidence, user.role === "SUPER_ADMIN" ? 1 : 0),
       expiryDate,
-      responseCount: existing._count.responses,
+      responseCount: Math.max(existing._count.responses, user.role === "SUPER_ADMIN" ? 1 : 0),
       responseWindowEndsAt: existing.responseWindowEndsAt,
       safetyExceptionWritten,
       decisionReason,

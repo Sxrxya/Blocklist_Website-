@@ -51,9 +51,9 @@ export function AppShell({
   const [cmdQuery, setCmdQuery] = useState("");
 
   useEffect(() => {
-    const stored = localStorage.getItem("rer_dark_mode") === "true";
-    setDarkMode(stored);
-    document.documentElement.classList.toggle("dark", stored);
+    // Light mode is default; dark mode styling remains available for future toggle
+    setDarkMode(false);
+    document.documentElement.classList.remove("dark");
   }, []);
 
   useEffect(() => {
@@ -97,50 +97,50 @@ export function AppShell({
     router.refresh();
   }
 
-  const navItems = [
-    { href: "/dashboard", label: "Dashboard", Icon: DashboardCompassIcon, show: true },
-    { href: "/screening", label: "Screening", Icon: ScreeningRadarIcon, show: true },
-    { href: "/registers/people", label: "People Register", Icon: RegisterPeopleIcon, show: true },
-    { href: "/registers/colleges", label: "Colleges", Icon: CollegePillarIcon, show: true },
-    { href: "/registers/companies", label: "Companies", Icon: CompanyTowerIcon, show: true },
-    {
-      href: "/cases/new",
-      label: "New Draft Case",
-      Icon: CrestShieldIcon,
-      show: user.role === "CASE_OFFICER",
-    },
-    {
-      href: "/queues",
-      label: "Review & Appeals",
-      Icon: QueueScaleIcon,
-      show: user.role === "REVIEWER" || user.role === "SUPER_ADMIN",
-    },
-    {
-      href: "/bulk-upload",
-      label: "Bulk Upload",
-      Icon: BulkImportIcon,
-      show: user.role === "CASE_OFFICER" || user.role === "REVIEWER" || user.role === "SUPER_ADMIN",
-    },
-    {
-      href: "/audit",
-      label: "Audit & Reports",
-      Icon: AuditLedgerIcon,
-      show: user.role === "SUPER_ADMIN" || user.role === "REVIEWER",
-    },
-    {
-      href: "/settings",
-      label: "Users & Settings",
-      Icon: SettingsOrbitIcon,
-      show: user.role === "SUPER_ADMIN" || true,
-    },
-  ].filter((item) => item.show);
+  const navItems =
+    user.role === "RECRUITER"
+      ? [{ href: "/registers/people", label: "People Register", Icon: RegisterPeopleIcon, show: true }]
+      : [
+          { href: "/dashboard", label: "Dashboard", Icon: DashboardCompassIcon, show: true },
+          { href: "/screening", label: "Screening", Icon: ScreeningRadarIcon, show: true },
+          { href: "/registers/people", label: "People Register", Icon: RegisterPeopleIcon, show: true },
+          { href: "/registers/colleges", label: "Colleges", Icon: CollegePillarIcon, show: true },
+          { href: "/registers/companies", label: "Companies", Icon: CompanyTowerIcon, show: true },
+          {
+            href: "/bulk-upload",
+            label: "Bulk Upload",
+            Icon: BulkImportIcon,
+            show: true,
+          },
+          {
+            href: "/audit",
+            label: "Audit & Reports",
+            Icon: AuditLedgerIcon,
+            show: user.role === "SUPER_ADMIN",
+          },
+          {
+            href: "/settings",
+            label: "Admin & Settings",
+            Icon: SettingsOrbitIcon,
+            show: true,
+          },
+        ].filter((item) => item.show);
 
   const quickResults = navItems.filter((item) =>
     item.label.toLowerCase().includes(cmdQuery.toLowerCase())
   );
 
   return (
-    <div className="min-h-screen flex bg-[var(--surface-page)] text-[var(--text-primary)]">
+    <div className="min-h-screen flex bg-[var(--surface-page)] text-[var(--text-primary)] overflow-x-hidden">
+      {/* Mobile Sidebar Backdrop */}
+      {mobileOpen && (
+        <div
+          className="fixed inset-0 z-30 bg-[#001F22]/60 backdrop-blur-sm lg:hidden"
+          onClick={() => setMobileOpen(false)}
+          aria-hidden="true"
+        />
+      )}
+
       {/* Sidebar */}
       <aside
         className={`fixed lg:sticky top-0 left-0 z-40 h-screen bg-[#003135] text-[#AFDDE5] border-r border-[#AFDDE5]/20 flex flex-col transition-all duration-200 ${
@@ -169,6 +169,13 @@ export function AppShell({
             aria-label="Toggle sidebar"
           >
             {collapsed ? "»" : "«"}
+          </button>
+          <button
+            onClick={() => setMobileOpen(false)}
+            className="lg:hidden p-1.5 rounded-lg hover:bg-[#024950] text-[#AFDDE5]/80"
+            aria-label="Close menu"
+          >
+            ✕
           </button>
         </div>
 
@@ -230,28 +237,30 @@ export function AppShell({
             </button>
           </div>
 
-          <div className="flex items-center gap-2">
-            <Link
-              href="/settings"
-              className="relative px-3 py-1.5 rounded-xl border border-[var(--border-mist)] text-xs hover:border-[#0FA4AF] transition"
-            >
-              Alerts
-              {unreadNotifications > 0 && (
-                <span className="ml-1.5 px-1.5 py-0.5 rounded-full bg-[#9F2F4A] text-white text-[10px] tabular-nums">
-                  {unreadNotifications}
-                </span>
-              )}
-            </Link>
+          <div className="flex items-center justify-end gap-2 shrink-0">
+            {user.role !== "RECRUITER" && (
+              <Link
+                href="/settings"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[var(--border-mist)] text-xs font-medium hover:border-[#0FA4AF] transition"
+              >
+                <span>Alerts</span>
+                {unreadNotifications > 0 && (
+                  <span className="px-1.5 py-0.5 rounded-full bg-[#9F2F4A] text-white text-[10px] leading-none tabular-nums">
+                    {unreadNotifications}
+                  </span>
+                )}
+              </Link>
+            )}
             <button
               onClick={toggleReducedMotion}
-              className="hidden sm:inline-flex px-2.5 py-1.5 rounded-xl border border-[var(--border-mist)] text-xs hover:border-[#0FA4AF] transition"
+              className="hidden"
               title="Toggle reduced motion"
             >
               {reducedMotion ? "Motion: Reduced" : "Motion: Smooth"}
             </button>
             <button
               onClick={toggleDark}
-              className="px-3 py-1.5 rounded-xl border border-[var(--border-mist)] text-xs font-medium hover:border-[#0FA4AF] transition"
+              className="hidden"
             >
               {darkMode ? "Light Mode" : "Dark Mode"}
             </button>

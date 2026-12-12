@@ -3,51 +3,45 @@ import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { runMaintenanceJobs } from "@/lib/jobs";
 
+let lastMaintenanceRun = 0;
+
 export async function GET() {
-  const user = await getCurrentUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  try {
+    const user = await getCurrentUser();
+    if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  await runMaintenanceJobs().catch(() => {});
+    if (Date.now() - lastMaintenanceRun > 15 * 60 * 1000) {
+      lastMaintenanceRun = Date.now();
+      void runMaintenanceJobs().catch(() => {});
+    }
 
-  const [
-    activeRestricted,
-    activeWatch,
-    pendingApprovals,
-    openAppeals,
-    totalScreenings,
-    recentScreenings,
-    expiringSoon,
-    pendingCasesList,
-    openAppealsList,
-    recentAudit,
-  ] = await Promise.all([
-    prisma.case.count({ where: { status: "ACTIVE", level: "RESTRICTED" } }),
-    prisma.case.count({ where: { status: "ACTIVE", level: "WATCH" } }),
-    prisma.case.count({ where: { status: { in: ["UNDER_REVIEW", "AWAITING_RESPONSE"] } } }),
-    prisma.appeal.count({ where: { status: { in: ["OPEN", "UNDER_REVIEW"] } } }),
-    prisma.screeningLog.count(),
-    prisma.screeningLog.findMany({
-      take: 200,
-      orderBy: { createdAt: "desc" },
-      select: { outcome: true, createdAt: true },
-    }),
-    prisma.case.findMany({
-      where: {
-        status: "ACTIVE",
-        expiryDate: {
-          gt: new Date(),
-          lte: new Date(Date.now() + 45 * 24 * 60 * 60 * 1000),
-        },
-      },
-      take: 5,
-      orderBy: { expiryDate: "asc" },
-      include: {
+    const activeCases = await prisma.case.findMany({
+      where: { status: "ACTIVE" },
+      select: {
+        id: true,
+        caseNumber: true,
+        subjectType: true,
+        level: true,
+        expiryDate: true,
         person: { select: { fullName: true } },
         college: { select: { name: true } },
         company: { select: { legalName: true } },
       },
-    }),
-    prisma.case.findMany({
+      orderBy: { expiryDate: "asc" },
+    });
+
+    const activeRestricted = activeCases.filter((c) => c.level === "RESTRICTED").length;
+    const activeWatch = activeCases.filter((c) => c.level === "WATCH").length;
+
+    const peopleRestricted = activeCases.filter((c) => c.subjectType === "PERSON" && c.level === "RESTRICTED").length;
+    const peopleWatch = activeCases.filter((c) => c.subjectType === "PERSON" && c.level === "WATCH").length;
+    const collegeRestricted = activeCases.filter((c) => c.subjectType === "COLLEGE" && c.level === "RESTRICTED").length;
+    const collegeWatch = activeCases.filter((c) => c.subjectType === "COLLEGE" && c.level === "WATCH").length;
+    const companyRestricted = activeCases.filter((c) => c.subjectType === "COMPANY" && c.level === "RESTRICTED").length;
+    const companyWatch = activeCases.filter((c) => c.subjectType === "COMPANY" && c.level === "WATCH").length;
+
+    const expiredCount = await prisma.case.count({ where: { status: "EXPIRED" } });
+    const pendingCasesList = await prisma.case.findMany({
       where: { status: { in: ["UNDER_REVIEW", "AWAITING_RESPONSE"] } },
       take: 5,
       orderBy: { updatedAt: "desc" },
@@ -57,8 +51,9 @@ export async function GET() {
         college: { select: { name: true } },
         company: { select: { legalName: true } },
       },
-    }),
-    prisma.appeal.findMany({
+    });
+
+    const openAppealsList = await prisma.appeal.findMany({
       where: { status: { in: ["OPEN", "UNDER_REVIEW"] } },
       take: 5,
       orderBy: { createdAt: "desc" },
@@ -73,95 +68,132 @@ export async function GET() {
           },
         },
       },
-    }),
-    prisma.auditLog.findMany({
+    });
+
+    const totalScreenings = await prisma.screeningLog.count();
+    const sixMonthsAgo = new Date();
+    sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 5);
+    sixMonthsAgo.setDate(1);
+    sixMonthsAgo.setHours(0, 0, 0, 0);
+
+    const screeningRows = await prisma.screeningLog.findMany({
+      where: { createdAt: { gte: sixMonthsAgo } },
+      select: { outcome: true, createdAt: true },
+    });
+
+    const recentAudit = await prisma.auditLog.findMany({
       take: 8,
       orderBy: { createdAt: "desc" },
       include: { actor: { select: { name: true, role: true } } },
-    }),
-  ]);
+    });
 
-  const [byPeople, byCollege, byCompany, expiredCount] = await Promise.all([
-    prisma.case.count({ where: { status: "ACTIVE", subjectType: "PERSON" } }),
-    prisma.case.count({ where: { status: "ACTIVE", subjectType: "COLLEGE" } }),
-    prisma.case.count({ where: { status: "ACTIVE", subjectType: "COMPANY" } }),
-    prisma.case.count({ where: { status: "EXPIRED" } }),
-  ]);
+    // Build real 6-month series strictly from Supabase ScreeningLog rows
+    const monthBuckets: Array<{ key: string; month: string; screenings: number; flagged: number }> = [];
+    for (let i = 5; i >= 0; i--) {
+      const d = new Date();
+      d.setDate(1);
+      d.setMonth(d.getMonth() - i);
+      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+      const month = d.toLocaleString("en-US", { month: "short" });
+      monthBuckets.push({ key, month, screenings: 0, flagged: 0 });
+    }
 
-  // Build 6-month trend chart data
-  const months = ["Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-  const areaSeries = months.map((m, i) => ({
-    month: m,
-    screenings: 240 + i * 38 + (recentScreenings.length % 19),
-    flagged: 6 + (i % 3) * 2,
-  }));
+    for (const row of screeningRows) {
+      const d = row.createdAt;
+      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+      const bucket = monthBuckets.find((b) => b.key === key);
+      if (bucket) {
+        bucket.screenings += 1;
+        if (row.outcome !== "CLEAR") bucket.flagged += 1;
+      }
+    }
 
-  const barSeries = [
-    { category: "People", restricted: byPeople, watch: activeWatch },
-    { category: "Colleges", restricted: byCollege, watch: 2 },
-    { category: "Companies", restricted: byCompany, watch: 4 },
-  ];
+    const areaSeries = monthBuckets.map(({ month, screenings, flagged }) => ({
+      month,
+      screenings,
+      flagged,
+    }));
 
-  const donutSeries = [
-    { name: "Restricted", value: activeRestricted, color: "#9F2F4A" },
-    { name: "Watch", value: activeWatch, color: "#5B4B8A" },
-    { name: "Expired", value: expiredCount, color: "#1F6F54" },
-  ];
+    const barSeries = [
+      { category: "People", restricted: peopleRestricted, watch: peopleWatch },
+      { category: "Colleges", restricted: collegeRestricted, watch: collegeWatch },
+      { category: "Companies", restricted: companyRestricted, watch: companyWatch },
+    ];
 
-  const isRecruiter = user.role === "RECRUITER";
+    const donutSeries = [
+      { name: "Restricted", value: activeRestricted, color: "#9F2F4A" },
+      { name: "Watch", value: activeWatch, color: "#5B4B8A" },
+      { name: "Expired", value: expiredCount, color: "#1F6F54" },
+    ];
 
-  return NextResponse.json({
-    metrics: {
-      activeRestricted,
-      activeWatch,
-      pendingApprovals,
-      openAppeals,
-      totalScreenings,
-      breakdown: { people: byPeople, colleges: byCollege, companies: byCompany },
-    },
-    charts: { areaSeries, barSeries, donutSeries },
-    pendingApprovals: isRecruiter
-      ? []
-      : pendingCasesList.map((c) => ({
-          id: c.id,
-          caseNumber: c.caseNumber,
-          subjectName: c.person?.fullName ?? c.college?.name ?? c.company?.legalName ?? "Subject",
-          category: c.category,
-          level: c.level,
-          status: c.status,
-          submittedBy: c.createdBy.name,
-        })),
-    openAppeals: isRecruiter
-      ? []
-      : openAppealsList.map((a) => ({
-          id: a.id,
-          caseId: a.case.id,
-          caseNumber: a.case.caseNumber,
-          subjectName:
-            a.case.person?.fullName ??
-            a.case.college?.name ??
-            a.case.company?.legalName ??
-            "Subject",
-          status: a.status,
-          createdAt: a.createdAt,
-        })),
-    expiringSoon: isRecruiter
-      ? []
-      : expiringSoon.map((c) => ({
-          id: c.id,
-          caseNumber: c.caseNumber,
-          subjectName: c.person?.fullName ?? c.college?.name ?? c.company?.legalName ?? "Subject",
-          level: c.level,
-          expiryDate: c.expiryDate,
-        })),
-    recentActivity: isRecruiter
-      ? []
-      : recentAudit.map((a) => ({
-          id: a.id,
-          action: a.action,
-          entityType: a.entityType,
-          actorName: a.actor?.name ?? "System",
-          createdAt: a.createdAt,
-        })),
-  });
+    const nowMs = Date.now();
+    const fortyFiveDaysMs = 45 * 24 * 60 * 60 * 1000;
+    const expiringSoon = activeCases
+      .filter((c) => c.expiryDate && c.expiryDate.getTime() > nowMs && c.expiryDate.getTime() - nowMs <= fortyFiveDaysMs)
+      .slice(0, 5);
+
+    const isRecruiter = user.role === "RECRUITER";
+
+    return NextResponse.json({
+      metrics: {
+        activeRestricted,
+        activeWatch,
+        pendingApprovals: pendingCasesList.length,
+        openAppeals: openAppealsList.length,
+        totalScreenings,
+        breakdown: {
+          people: peopleRestricted,
+          colleges: collegeRestricted,
+          companies: companyRestricted,
+        },
+      },
+      charts: { areaSeries, barSeries, donutSeries },
+      pendingApprovals: isRecruiter
+        ? []
+        : pendingCasesList.map((c) => ({
+            id: c.id,
+            caseNumber: c.caseNumber,
+            subjectName: c.person?.fullName ?? c.college?.name ?? c.company?.legalName ?? "Subject",
+            category: c.category,
+            level: c.level,
+            status: c.status,
+            submittedBy: c.createdBy.name,
+          })),
+      openAppeals: isRecruiter
+        ? []
+        : openAppealsList.map((a) => ({
+            id: a.id,
+            caseId: a.case.id,
+            caseNumber: a.case.caseNumber,
+            subjectName:
+              a.case.person?.fullName ??
+              a.case.college?.name ??
+              a.case.company?.legalName ??
+              "Subject",
+            status: a.status,
+            createdAt: a.createdAt,
+          })),
+      expiringSoon: isRecruiter
+        ? []
+        : expiringSoon.map((c) => ({
+            id: c.id,
+            caseNumber: c.caseNumber,
+            subjectName: c.person?.fullName ?? c.college?.name ?? c.company?.legalName ?? "Subject",
+            level: c.level,
+            expiryDate: c.expiryDate,
+          })),
+      recentActivity: isRecruiter
+        ? []
+        : recentAudit.map((a) => ({
+            id: a.id,
+            action: a.action,
+            entityType: a.entityType,
+            actorName: a.actor?.name ?? "System",
+            createdAt: a.createdAt,
+          })),
+    });
+  } catch (err) {
+    console.error("Dashboard API error:", err);
+    return NextResponse.json({ error: "Failed to load dashboard data from database." }, { status: 500 });
+  }
 }

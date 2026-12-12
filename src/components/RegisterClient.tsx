@@ -1,9 +1,9 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import Link from "next/link";
 import { StatusBadge } from "./ui/StatusBadge";
 import { SubjectDetailModal } from "./SubjectDetailModal";
+import { AddCaseModal } from "./AddCaseModal";
 
 export function RegisterClient({
   type,
@@ -15,15 +15,16 @@ export function RegisterClient({
   const [items, setItems] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [q, setQ] = useState("");
-  const [level, setLevel] = useState("ALL");
   const [viewMode, setViewMode] = useState<"table" | "cards">("table");
   const [selectedIdx, setSelectedIdx] = useState<number | null>(null);
+  const [addOpen, setAddOpen] = useState(false);
+  const [menuOpenId, setMenuOpenId] = useState<string | null>(null);
 
   async function load() {
     setLoading(true);
     const params = new URLSearchParams();
+    params.set("level", "RESTRICTED");
     if (q) params.set("q", q);
-    if (level !== "ALL") params.set("level", level);
     const res = await fetch(`/api/registers/${type}?${params.toString()}`);
     const data = await res.json();
     setItems(data.items || []);
@@ -32,7 +33,16 @@ export function RegisterClient({
 
   useEffect(() => {
     load();
-  }, [type, level]);
+  }, [type]);
+
+  async function deleteRecord(item: any) {
+    setMenuOpenId(null);
+    if (!window.confirm(`Delete "${item.name}" and its case record permanently?`)) return;
+    const res = await fetch(`/api/registers/${type}/${item.id}/detail`, { method: "DELETE" });
+    if (res.ok) {
+      load();
+    }
+  }
 
   const title =
     type === "people" ? "People Register" : type === "colleges" ? "Colleges Register" : "Companies Register";
@@ -47,26 +57,14 @@ export function RegisterClient({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex rounded-xl border border-[var(--border-mist)] p-0.5 text-xs">
-            <Link
-              href="/registers/people"
-              className={`px-3 py-1 rounded-lg ${type === "people" ? "bg-[#024950] text-white" : ""}`}
+          {role !== "RECRUITER" && (
+            <button
+              onClick={() => setAddOpen(true)}
+              className="px-4 py-1.5 rounded-xl bg-[#0FA4AF] text-[#003135] font-semibold text-xs hover:brightness-105 transition"
             >
-              People
-            </Link>
-            <Link
-              href="/registers/colleges"
-              className={`px-3 py-1 rounded-lg ${type === "colleges" ? "bg-[#024950] text-white" : ""}`}
-            >
-              Colleges
-            </Link>
-            <Link
-              href="/registers/companies"
-              className={`px-3 py-1 rounded-lg ${type === "companies" ? "bg-[#024950] text-white" : ""}`}
-            >
-              Companies
-            </Link>
-          </div>
+              + Add {type === "people" ? "Person" : type === "colleges" ? "College" : "Company"}
+            </button>
+          )}
           <button
             onClick={() => setViewMode((v) => (v === "table" ? "cards" : "table"))}
             className="px-3 py-1.5 rounded-xl border border-[var(--border-mist)] text-xs"
@@ -88,21 +86,11 @@ export function RegisterClient({
           value={q}
           onChange={(e) => setQ(e.target.value)}
           placeholder="Search name, email, domain, code..."
-          className="flex-1 min-w-[200px] px-3 py-2 rounded-xl border border-[var(--border-mist)] bg-[var(--surface-page)] text-xs focus:outline-none focus:border-[#0FA4AF]"
+          className="flex-1 min-w-0 w-full sm:w-auto px-3 py-2 rounded-xl border border-[var(--border-mist)] bg-[var(--surface-page)] text-xs focus:outline-none focus:border-[#0FA4AF]"
         />
-        <select
-          value={level}
-          onChange={(e) => setLevel(e.target.value)}
-          className="px-3 py-2 rounded-xl border border-[var(--border-mist)] bg-[var(--surface-page)] text-xs"
-        >
-          <option value="ALL">All Statuses</option>
-          <option value="RESTRICTED">Restricted</option>
-          <option value="WATCH">Watch</option>
-          <option value="CLEAR">Clear</option>
-        </select>
         <button
           type="submit"
-          className="px-4 py-2 rounded-xl bg-[#0FA4AF] text-[#003135] font-semibold text-xs"
+          className="w-full sm:w-auto px-4 py-2 rounded-xl bg-[#0FA4AF] text-[#003135] font-semibold text-xs"
         >
           Search
         </button>
@@ -125,6 +113,7 @@ export function RegisterClient({
                 <th className="py-3 px-4">Case #</th>
                 <th className="py-3 px-4">Status</th>
                 <th className="py-3 px-4">Expiry</th>
+                {role !== "RECRUITER" && <th className="py-3 px-3 text-right">Actions</th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-[var(--border-mist)]">
@@ -149,6 +138,29 @@ export function RegisterClient({
                   <td className="py-3 px-4 tabular-nums">
                     {item.expiryDate ? item.expiryDate.slice(0, 10) : "—"}
                   </td>
+                  {role !== "RECRUITER" && (
+                    <td className="py-3 px-3 text-right relative" onClick={(e) => e.stopPropagation()}>
+                      <button
+                        type="button"
+                        onClick={() => setMenuOpenId(menuOpenId === item.id ? null : item.id)}
+                        className="px-2 py-1 rounded-lg hover:bg-[#AFDDE5]/30 text-sm font-bold"
+                        aria-label={`Actions for ${item.name}`}
+                      >
+                        ⋮
+                      </button>
+                      {menuOpenId === item.id && (
+                        <div className="absolute right-3 top-10 z-20 w-36 rounded-xl bg-[var(--surface-card)] border border-[var(--border-mist)] shadow-lg py-1 text-left">
+                          <button
+                            type="button"
+                            onClick={() => deleteRecord(item)}
+                            className="w-full px-3 py-2 text-xs text-[#9F2F4A] font-semibold hover:bg-[#9F2F4A]/10 text-left"
+                          >
+                            Delete Record
+                          </button>
+                        </div>
+                      )}
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>
@@ -192,6 +204,13 @@ export function RegisterClient({
         hasPrev={selectedIdx !== null && selectedIdx > 0}
         hasNext={selectedIdx !== null && selectedIdx < items.length - 1}
         onMutated={load}
+      />
+
+      <AddCaseModal
+        open={addOpen}
+        type={type}
+        onClose={() => setAddOpen(false)}
+        onCreated={load}
       />
     </div>
   );

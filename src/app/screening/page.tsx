@@ -1,8 +1,8 @@
 "use client";
 
 import React, { useState } from "react";
-import Link from "next/link";
 import { StatusBadge } from "@/components/ui/StatusBadge";
+import { ClientProtectedShell } from "@/components/ClientProtectedShell";
 
 export default function ScreeningPage() {
   const [name, setName] = useState("");
@@ -48,17 +48,13 @@ export default function ScreeningPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[var(--surface-page)] p-4 sm:p-6 max-w-5xl mx-auto space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="font-heading text-2xl sm:text-3xl">Engagement Screening</h1>
-          <p className="text-xs text-[var(--text-secondary)]">
-            Every check is logged · Expired, Suspended, and Draft cases never block
-          </p>
-        </div>
-        <Link href="/dashboard" className="text-xs text-[#0FA4AF] font-medium">
-          ← Dashboard
-        </Link>
+    <ClientProtectedShell>
+    <div className="space-y-6">
+      <div>
+        <h1 className="font-heading text-2xl sm:text-3xl">Engagement Screening</h1>
+        <p className="text-xs text-[var(--text-secondary)]">
+          Every check is logged · Expired, Suspended, and Draft cases never block
+        </p>
       </div>
 
       {/* Large Central Search */}
@@ -151,5 +147,6 @@ export default function ScreeningPage() {
         )}
       </div>
     </div>
+    </ClientProtectedShell>
   );
 }

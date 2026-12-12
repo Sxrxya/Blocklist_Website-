@@ -25,8 +25,11 @@ export async function GET(
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const { type } = await context.params;
+  if (user.role === "RECRUITER" && type !== "people") {
+    return NextResponse.json({ error: "Recruiters can only view People Register." }, { status: 403 });
+  }
   const search = req.nextUrl.searchParams.get("q")?.trim() || "";
-  const levelFilter = req.nextUrl.searchParams.get("level") || "ALL";
+  const levelFilter = req.nextUrl.searchParams.get("level") || "RESTRICTED";
 
   if (type === "people") {
     const rows = await prisma.person.findMany({

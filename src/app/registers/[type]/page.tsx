@@ -16,6 +16,9 @@ export default async function RegisterPage({
   if (type !== "people" && type !== "colleges" && type !== "companies") {
     notFound();
   }
+  if (user.role === "RECRUITER" && type !== "people") {
+    redirect("/registers/people");
+  }
 
   return (
     <ProtectedShell>

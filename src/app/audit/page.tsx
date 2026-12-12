@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import Link from "next/link";
+import { ClientProtectedShell } from "@/components/ClientProtectedShell";
 
 export default function AuditPage() {
   const [logs, setLogs] = useState<any[]>([]);
@@ -47,7 +47,8 @@ export default function AuditPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[var(--surface-page)] p-4 sm:p-6 max-w-6xl mx-auto space-y-5">
+    <ClientProtectedShell>
+    <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="font-heading text-2xl sm:text-3xl">Audit Log, Reports &amp; Privacy Requests</h1>
@@ -62,9 +63,6 @@ export default function AuditPage() {
           >
             Download Restricted CSV Export
           </a>
-          <Link href="/dashboard" className="px-3 py-2 text-xs text-[#0FA4AF] font-medium">
-            ← Dashboard
-          </Link>
         </div>
       </div>
 
@@ -135,5 +133,6 @@ export default function AuditPage() {
         </div>
       )}
     </div>
+    </ClientProtectedShell>
   );
 }

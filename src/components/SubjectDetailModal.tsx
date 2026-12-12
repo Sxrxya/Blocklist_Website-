@@ -268,12 +268,23 @@ export function SubjectDetailModal({
 
                   {tab === "overview" && (
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                      {Object.entries(detail?.overview ?? {}).map(([k, v]) => (
-                        <div key={k} className="p-3 rounded-xl bg-[var(--surface-page)] border border-[var(--border-mist)]">
-                          <div className="opacity-65 capitalize">{k}</div>
-                          <div className="font-medium mt-0.5 tabular-nums">{String(v)}</div>
-                        </div>
-                      ))}
+                      {Object.entries(detail?.overview ?? {}).map(([k, v]) => {
+                        const label =
+                          k === "isAdult18Plus"
+                            ? "Age 18+ Verified"
+                            : k === "affiliationCode"
+                              ? "Affiliation Code"
+                              : k === "registrationNumber"
+                                ? "Registration Number"
+                                : k;
+                        const val = k === "isAdult18Plus" ? (v ? "Yes (18+)" : "No") : String(v);
+                        return (
+                          <div key={k} className="p-3 rounded-xl bg-[var(--surface-page)] border border-[var(--border-mist)]">
+                            <div className="opacity-65 capitalize">{label}</div>
+                            <div className="font-medium mt-0.5 tabular-nums">{val}</div>
+                          </div>
+                        );
+                      })}
                       {primaryCase && (
                         <>
                           <div className="p-3 rounded-xl bg-[var(--surface-page)] border border-[var(--border-mist)]">
@@ -524,7 +535,7 @@ export function SubjectDetailModal({
                         Log Appeal
                       </button>
                     )}
-                    {primaryCase && role === "REVIEWER" && (
+                    {primaryCase && (role === "REVIEWER" || role === "SUPER_ADMIN") && (
                       <>
                         <button
                           onClick={() =>
@@ -542,13 +553,13 @@ export function SubjectDetailModal({
                           onClick={() =>
                             setDecisionModal({
                               action: "transition",
-                              targetStatus: "ACTIVE",
-                              label: "Approve & Activate",
+                              targetStatus: "REMOVED",
+                              label: "Remove from Register",
                             })
                           }
-                          className="px-3.5 py-1.5 rounded-lg bg-[#0FA4AF] text-[#003135] font-semibold"
+                          className="px-3.5 py-1.5 rounded-lg bg-[#9F2F4A] text-white font-semibold"
                         >
-                          Approve
+                          Remove
                         </button>
                       </>
                     )}

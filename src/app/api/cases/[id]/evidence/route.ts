@@ -11,8 +11,8 @@ export async function POST(
 ) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  if (!Permissions.canUploadEvidence(user.role)) {
-    return NextResponse.json({ error: "Only Case Officers can upload evidence." }, { status: 403 });
+  if (user.role === "RECRUITER") {
+    return NextResponse.json({ error: "Recruiters cannot upload evidence." }, { status: 403 });
   }
 
   const { id } = await context.params;

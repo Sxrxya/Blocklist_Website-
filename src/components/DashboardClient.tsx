@@ -37,15 +37,32 @@ function CountUp({ value }: { value: number }) {
 export function DashboardClient({ userName, role }: { userName: string; role: string }) {
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  async function loadDashboard() {
+    setLoading(true);
+    setError(null);
+    try {
+      const r = await fetch("/api/dashboard");
+      const text = await r.text();
+      const parsed = text ? JSON.parse(text) : null;
+      if (!r.ok || !parsed || parsed.error) {
+        setError(parsed?.error || "Could not load dashboard data.");
+        return;
+      }
+      setData(parsed);
+    } catch {
+      setError("Network error while loading dashboard.");
+    } finally {
+      setLoading(false);
+    }
+  }
 
   useEffect(() => {
-    fetch("/api/dashboard")
-      .then((r) => r.json())
-      .then((d) => setData(d))
-      .finally(() => setLoading(false));
+    loadDashboard();
   }, []);
 
-  if (loading || !data) {
+  if (loading) {
     return (
       <div className="space-y-6 animate-pulse">
         <div className="h-32 rounded-2xl bg-[#AFDDE5]/30" />
@@ -54,6 +71,20 @@ export function DashboardClient({ userName, role }: { userName: string; role: st
             <div key={i} className="h-32 rounded-2xl bg-[#AFDDE5]/25" />
           ))}
         </div>
+      </div>
+    );
+  }
+
+  if (error || !data) {
+    return (
+      <div className="card-mist p-6 text-xs space-y-3">
+        <div className="font-semibold text-[#9F2F4A]">{error || "Dashboard unavailable."}</div>
+        <button
+          onClick={loadDashboard}
+          className="px-4 py-2 rounded-xl bg-[#0FA4AF] text-[#003135] font-semibold"
+        >
+          Retry
+        </button>
       </div>
     );
   }
@@ -87,12 +118,12 @@ export function DashboardClient({ userName, role }: { userName: string; role: st
             >
               Run Screening
             </Link>
-            {role === "CASE_OFFICER" && (
+            {(role === "CASE_OFFICER" || role === "SUPER_ADMIN") && (
               <Link
-                href="/cases/new"
+                href="/registers/people"
                 className="px-4 py-2 rounded-xl text-xs font-semibold bg-[#0FA4AF] text-[#003135] hover:brightness-105 transition"
               >
-                + New Draft Case
+                Open People Register
               </Link>
             )}
           </div>
@@ -240,8 +271,8 @@ export function DashboardClient({ userName, role }: { userName: string; role: st
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-semibold">Pending Approvals &amp; Appeals</h2>
             {role !== "RECRUITER" && (
-              <Link href="/queues" className="text-xs text-[#0FA4AF] font-medium">
-                Open Queue
+              <Link href="/registers/people" className="text-xs text-[#0FA4AF] font-medium">
+                View Registers
               </Link>
             )}
           </div>

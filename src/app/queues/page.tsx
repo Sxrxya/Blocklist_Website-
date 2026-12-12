@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { StatusBadge } from "@/components/ui/StatusBadge";
+import { ClientProtectedShell } from "@/components/ClientProtectedShell";
 
 export default function QueuesPage() {
   const [cases, setCases] = useState<any[]>([]);
@@ -43,17 +44,13 @@ export default function QueuesPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[var(--surface-page)] p-4 sm:p-6 max-w-6xl mx-auto space-y-5">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="font-heading text-2xl sm:text-3xl">Approval &amp; Appeal Queues</h1>
-          <p className="text-xs text-[var(--text-secondary)]">
-            Side-by-side compliance review · Creators cannot approve own cases · Appeals require an independent Reviewer
-          </p>
-        </div>
-        <Link href="/dashboard" className="text-xs text-[#0FA4AF] font-medium">
-          ← Dashboard
-        </Link>
+    <ClientProtectedShell>
+    <div className="space-y-5">
+      <div>
+        <h1 className="font-heading text-2xl sm:text-3xl">Approval &amp; Appeal Queues</h1>
+        <p className="text-xs text-[var(--text-secondary)]">
+          Side-by-side compliance review · Creators cannot approve own cases · Appeals require an independent Reviewer
+        </p>
       </div>
 
       {feedback && (
@@ -130,5 +127,6 @@ export default function QueuesPage() {
         </div>
       </div>
     </div>
+    </ClientProtectedShell>
   );
 }

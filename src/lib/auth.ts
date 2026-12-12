@@ -29,6 +29,7 @@ export async function verifyPassword(password: string, hash: string): Promise<bo
 }
 
 export function verifyTotpCode(secret: string, token: string): boolean {
+  authenticator.options = { window: 1 };
   return authenticator.check(token.replace(/\s+/g, ""), secret);
 }
 
@@ -99,14 +100,17 @@ export async function getCurrentUser(options?: {
     return null;
   }
 
-  // Sliding session renewal
-  const newExpiry = new Date(Date.now() + DEFAULT_TIMEOUT_MINS * 60 * 1000);
-  await prisma.userSession
-    .update({
-      where: { id: session.id },
-      data: { lastActiveAt: new Date(), expiresAt: newExpiry },
-    })
-    .catch(() => {});
+  // Sliding session renewal (throttle DB writes to once every 5 minutes)
+  const fiveMinsAgo = Date.now() - 5 * 60 * 1000;
+  if (session.lastActiveAt.getTime() < fiveMinsAgo) {
+    const newExpiry = new Date(Date.now() + DEFAULT_TIMEOUT_MINS * 60 * 1000);
+    await prisma.userSession
+      .update({
+        where: { id: session.id },
+        data: { lastActiveAt: new Date(), expiresAt: newExpiry },
+      })
+      .catch(() => {});
+  }
 
   return {
     id: session.user.id,

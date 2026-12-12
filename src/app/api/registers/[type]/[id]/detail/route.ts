@@ -229,3 +229,40 @@ export async function GET(
 
   return NextResponse.json(redactSubjectDetailForRole(detail, user.role, user.id));
 }
+
+export async function DELETE(
+  _req: NextRequest,
+  context: { params: Promise<{ type: string; id: string }> }
+) {
+  const user = await getCurrentUser();
+  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (user.role === "RECRUITER") {
+    return NextResponse.json({ error: "Recruiters cannot delete records." }, { status: 403 });
+  }
+
+  const { type, id } = await context.params;
+
+  if (type === "people") {
+    await prisma.case.deleteMany({ where: { personId: id } });
+    await prisma.person.delete({ where: { id } });
+  } else if (type === "colleges") {
+    await prisma.person.updateMany({ where: { collegeId: id }, data: { collegeId: null } });
+    await prisma.case.deleteMany({ where: { collegeId: id } });
+    await prisma.college.delete({ where: { id } });
+  } else if (type === "companies") {
+    await prisma.case.deleteMany({ where: { companyId: id } });
+    await prisma.company.delete({ where: { id } });
+  } else {
+    return NextResponse.json({ error: "Invalid register type" }, { status: 400 });
+  }
+
+  await recordAudit({
+    actorId: user.id,
+    actorRole: user.role,
+    action: "RECORD_DELETED",
+    entityType: type.toUpperCase(),
+    entityId: id,
+  });
+
+  return NextResponse.json({ ok: true });
+}

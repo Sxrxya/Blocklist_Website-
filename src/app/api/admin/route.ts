@@ -3,6 +3,7 @@ import { getCurrentUser, hashPassword } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { Permissions } from "@/lib/permissions";
 import { recordAudit } from "@/lib/audit";
+import { runMaintenanceJobs } from "@/lib/jobs";
 
 export async function GET(req: NextRequest) {
   const user = await getCurrentUser();
@@ -157,6 +158,71 @@ export async function POST(req: NextRequest) {
       metadata: { role: created.role },
     });
     return NextResponse.json({ user: created }, { status: 201 });
+  }
+
+  if (body.action === "toggle_user_active" && body.userId) {
+    if (body.userId === user.id) {
+      return NextResponse.json({ error: "You cannot deactivate yourself." }, { status: 400 });
+    }
+    const target = await prisma.user.findUnique({ where: { id: String(body.userId) } });
+    if (!target) return NextResponse.json({ error: "User not found." }, { status: 404 });
+    const updated = await prisma.user.update({
+      where: { id: target.id },
+      data: { isActive: !target.isActive },
+    });
+    await recordAudit({
+      actorId: user.id,
+      actorRole: user.role,
+      action: updated.isActive ? "USER_ACTIVATED" : "USER_DEACTIVATED",
+      entityType: "USER",
+      entityId: target.id,
+    });
+    return NextResponse.json({ user: updated });
+  }
+
+  if (body.action === "update_user_role" && body.userId && body.role) {
+    const updated = await prisma.user.update({
+      where: { id: String(body.userId) },
+      data: { role: body.role },
+    });
+    await recordAudit({
+      actorId: user.id,
+      actorRole: user.role,
+      action: "USER_ROLE_UPDATED",
+      entityType: "USER",
+      entityId: updated.id,
+      metadata: { role: body.role },
+    });
+    return NextResponse.json({ user: updated });
+  }
+
+  if (body.action === "reset_user_password" && body.userId && body.newPassword) {
+    const passwordHash = await hashPassword(String(body.newPassword));
+    await prisma.user.update({
+      where: { id: String(body.userId) },
+      data: { passwordHash, failedLoginCount: 0, lockedUntil: null },
+    });
+    await recordAudit({
+      actorId: user.id,
+      actorRole: user.role,
+      action: "USER_PASSWORD_RESET",
+      entityType: "USER",
+      entityId: String(body.userId),
+    });
+    return NextResponse.json({ ok: true });
+  }
+
+  if (body.action === "run_maintenance") {
+    const result = await runMaintenanceJobs();
+    await recordAudit({
+      actorId: user.id,
+      actorRole: user.role,
+      action: "MAINTENANCE_SWEEP_RUN",
+      entityType: "SYSTEM",
+      entityId: "singleton",
+      metadata: result,
+    });
+    return NextResponse.json({ result });
   }
 
   return NextResponse.json({ error: "Unsupported action" }, { status: 400 });
